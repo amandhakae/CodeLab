@@ -56,6 +56,21 @@ describe('createLesson', () => {
     expect(LessonModel.create).not.toHaveBeenCalled();
   });
 
+  it.each(['AB', '  x  '])('recusa título com menos de 3 caracteres (%j)', async (title) => {
+    LessonModel.create.mockResolvedValue({ id: 1, title });
+
+    await expect(createLesson({ title })).rejects.toThrow('Título deve ter pelo menos 3 caracteres');
+    expect(LessonModel.create).not.toHaveBeenCalled();
+  });
+
+  it('aceita título com exatamente 3 caracteres', async () => {
+    LessonModel.create.mockResolvedValue({ id: 1, title: 'SQL' });
+
+    await createLesson({ title: 'SQL' });
+
+    expect(LessonModel.create).toHaveBeenCalledWith(expect.objectContaining({ title: 'SQL' }));
+  });
+
   it('recusa nível fora de iniciante/intermediario/avancado', async () => {
     LessonModel.create.mockResolvedValue({ id: 1 });
 
