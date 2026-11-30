@@ -115,7 +115,7 @@ describe('Auth Service', () => {
 
       await expect(
         login({ email: 'naoexiste@email.com', password: '123456' }),
-      ).rejects.toThrow('Usuário não encontrado');
+      ).rejects.toThrow('Email ou senha inválidos');
     });
 
     it('deve lançar erro se senha estiver incorreta', async () => {
@@ -124,7 +124,18 @@ describe('Auth Service', () => {
 
       await expect(
         login({ email: 'joao@email.com', password: 'errada' }),
-      ).rejects.toThrow('Senha incorreta');
+      ).rejects.toThrow('Email ou senha inválidos');
+    });
+
+    it('usa a mesma mensagem para email inexistente e senha errada', async () => {
+      UserModel.findOne.mockResolvedValueOnce(null);
+      const semUsuario = await login({ email: 'x@email.com', password: '1' }).catch((e) => e.message);
+
+      UserModel.findOne.mockResolvedValueOnce({ id: 1, email: 'joao@email.com', password: 'hashed123' });
+      bcrypt.compare.mockResolvedValueOnce(false);
+      const senhaErrada = await login({ email: 'joao@email.com', password: '2' }).catch((e) => e.message);
+
+      expect(semUsuario).toBe(senhaErrada);
     });
 
     it('deve chamar bcrypt.compare com a senha informada', async () => {
@@ -153,7 +164,7 @@ describe('Auth Service', () => {
 
       await expect(
         login({ email: 'naoexiste@email.com', password: '123456' }),
-      ).rejects.toThrow('Usuário não encontrado');
+      ).rejects.toThrow('Email ou senha inválidos');
 
       expect(bcrypt.compare).not.toHaveBeenCalled();
     });
