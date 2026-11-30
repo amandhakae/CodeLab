@@ -55,6 +55,21 @@ describe('createLesson', () => {
     await expect(createLesson({ title: '' })).rejects.toThrow('Título é obrigatório');
     expect(LessonModel.create).not.toHaveBeenCalled();
   });
+
+  it('recusa nível fora de iniciante/intermediario/avancado', async () => {
+    LessonModel.create.mockResolvedValue({ id: 1 });
+
+    await expect(createLesson({ title: 'TDD', level: 'expert' })).rejects.toThrow('Nível inválido');
+    expect(LessonModel.create).not.toHaveBeenCalled();
+  });
+
+  it.each(['iniciante', 'intermediario', 'avancado'])('aceita o nível %s', async (level) => {
+    LessonModel.create.mockResolvedValue({ id: 1, level });
+
+    await createLesson({ title: 'TDD', level });
+
+    expect(LessonModel.create).toHaveBeenCalledWith(expect.objectContaining({ level }));
+  });
 });
 
 describe('getLessons', () => {
