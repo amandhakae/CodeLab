@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import UserModel from './auth.model.js';
 
+export const LOGIN_INVALIDO = 'Email ou senha inválidos';
+
 export const register = async ({ name, email, password }) => {
   const existing = await UserModel.findOne({ where: { email } });
   if (existing) {
@@ -16,12 +18,12 @@ export const register = async ({ name, email, password }) => {
 export const login = async ({ email, password }) => {
   const user = await UserModel.findOne({ where: { email } });
   if (!user) {
-    throw new Error('Usuário não encontrado');
+    throw new Error(LOGIN_INVALIDO);
   }
 
   const valid = await bcrypt.compare(password, user.password);
   if (!valid) {
-    throw new Error('Senha incorreta');
+    throw new Error(LOGIN_INVALIDO);
   }
 
   return { id: user.id, name: user.name, email: user.email, role: user.role };
