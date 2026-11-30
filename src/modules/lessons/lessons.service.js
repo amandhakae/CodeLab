@@ -1,8 +1,13 @@
 import LessonModel from './lessons.model.js';
 import LessonProgressModel from './lesson_progress.model.js';
 
+export const NIVEIS_VALIDOS = ['iniciante', 'intermediario', 'avancado'];
+
 export const createLesson = async ({ title, description, content, category, level = 'iniciante' }) => {
   if (!title || !title.trim()) throw new Error('Título é obrigatório');
+  if (!NIVEIS_VALIDOS.includes(level)) {
+    throw new Error(`Nível inválido: use ${NIVEIS_VALIDOS.join(', ')}`);
+  }
   return await LessonModel.create({ title, description, content, category, level });
 };
 
