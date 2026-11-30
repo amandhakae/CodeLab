@@ -1,0 +1,56 @@
+name: Rollback
+
+# Reimplanta em production uma Release (baseline) já existente e a marca como Latest.
+# Uso: Actions → Rollback → Run workflow (branch main) → informar a tag → aprovar em Review deployments.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da Release a reimplantar (ex.: v1.0.0)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Rollback em production
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Validar se a Release existe
+        run: |
+          if ! gh release view "$TAG" -R "$REPO" > /dev/null 2>&1; then
+            echo "::error::Release $TAG não existe em $REPO"
+            exit 1
+          fi
+
+      - name: Checkout da baseline
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+
+      - name: Deploy (simulado)
+        run: echo "Reimplantando $TAG ($(git rev-parse --short HEAD)) em PRODUCTION"
+
+      - name: Marcar Release como Latest
+        run: gh release edit "$TAG" -R "$REPO" --latest
+
+      - name: Resumo
+        run: |
+          {
+            echo "## Rollback concluído"
+            echo "- Release em produção: **$TAG** (commit \`$(git rev-parse --short HEAD)\`)"
+            echo "- Executado por: @${{ github.actor }}"
+            echo "- Aprovação: environment \`production\` (Review deployments)"
+          } >> "$GITHUB_STEP_SUMMARY"

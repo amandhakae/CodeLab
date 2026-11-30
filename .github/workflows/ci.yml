@@ -85,7 +85,59 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: production
+    permissions:
+      contents: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Deploy (simulado)
         run: echo "Implantando ${{ github.sha }} em PRODUCTION (aprovado por revisora obrigatória)"
+
+      - name: Gerar baseline (tag SemVer + GitHub Release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          # Tipo da mudança = título (Conventional Commits) do PR que gerou o commit
+          PR_TITLE=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].title // ""')
+          PR_NUMBER=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0].number // ""')
+          echo "PR #$PR_NUMBER: $PR_TITLE"
+
+          case "$PR_TITLE" in
+            feat*'!:'*|fix*'!:'*) BUMP=major ;;
+            feat*) BUMP=minor ;;
+            fix*)  BUMP=patch ;;
+            *) echo "Mudança sem feat/fix: nenhuma baseline nova."; exit 0 ;;
+          esac
+
+          LAST=$(git tag -l 'v*' --sort=-v:refname | head -n1)
+          if [ -z "$LAST" ]; then
+            NEXT=v1.0.0
+          else
+            IFS=. read -r MAJOR MINOR PATCH <<< "${LAST#v}"
+            case "$BUMP" in
+              major) MAJOR=$((MAJOR + 1)); MINOR=0; PATCH=0 ;;
+              minor) MINOR=$((MINOR + 1)); PATCH=0 ;;
+              patch) PATCH=$((PATCH + 1)) ;;
+            esac
+            NEXT="v$MAJOR.$MINOR.$PATCH"
+          fi
+          echo "Versão anterior: ${LAST:-nenhuma} → nova: $NEXT ($BUMP)"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$NEXT" -m "Release $NEXT: $PR_TITLE (#$PR_NUMBER)" "$SHA"
+          git push origin "$NEXT"
+
+          gh release create "$NEXT" -R "$REPO" --verify-tag --latest \
+            --title "$NEXT" --generate-notes
+
+          {
+            echo "## Baseline $NEXT"
+            echo "- PR: #$PR_NUMBER — $PR_TITLE"
+            echo "- Commit: \`$SHA\`"
+          } >> "$GITHUB_STEP_SUMMARY"
